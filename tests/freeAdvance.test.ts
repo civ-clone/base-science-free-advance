@@ -7,12 +7,16 @@ import {
 import { OwedAdvance, owedAdvances } from '../OwedAdvance';
 import Advance from '@civ-clone/core-science/Advance';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
+import Civilization from '@civ-clone/core-civilization/Civilization';
 import Client from '@civ-clone/core-client/Client';
 import { Game } from '@civ-clone/core-game';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import { expect } from 'chai';
+import { hydrate } from '@civ-clone/core-save-game/hydrate';
+import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
+import { save } from '@civ-clone/core-save-game/save';
 
 class Cheap extends Advance {}
 class Middling extends Advance {}
@@ -111,8 +115,30 @@ describe('free advances', (): void => {
     game.extension(owedAdvances).register(new OwedAdvance(player, 1));
     game.rules.process(TurnStart, player);
     expect(asked).lengthOf(3);
-    expect(game.classes.has('OwedAdvance')).to.equal(true);
-    expect(owedAdvances.disposition).to.equal('state');
+  });
+
+  it('should be kept with a saved game', (): void => {
+    const { game, research } = setUp(),
+      loaded = new Game();
+
+    registerFreeAdvances(loaded, 'test', costOf);
+    learnFree(game, research, costOf, { count: 2 });
+    game.playerResearch.unregister(...game.playerResearch.entries());
+    game.advances.unregister(...game.advances.entries());
+    game.players.forEach((player) =>
+      player.setCivilization(new Civilization())
+    );
+    [game, loaded].forEach((each) => {
+      each.engine.registerPlugins({ test: '0.1.0' } as any);
+      each.classes.register(Civilization);
+      registerClasses(each);
+    });
+    hydrate(JSON.parse(JSON.stringify(save(game))), loaded);
+
+    const [owed] = loaded.extension(owedAdvances).entries();
+
+    expect(owed.count()).to.equal(2);
+    expect(owed.player() === loaded.players.entries()[0]).to.equal(true);
   });
 
   it('should be asked of nobody who’s out of the game', async (): Promise<void> => {

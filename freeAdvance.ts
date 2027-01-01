@@ -18,7 +18,7 @@ export type FreeAdvanceGame = Pick<
   'clients' | 'extension' | 'playerResearch' | 'players' | 'rng'
 >;
 
-/** What an advance costs, to tell the dearest. */
+/** What an advance costs, to tell the dearest: a number for any that could come up, an add-on's too. */
 export type CostOf = (advance: typeof Advance) => number;
 
 export interface FreeAdvanceOptions {
